@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Kalshi–Polymarket arbitrage calculator</title>
+<meta name="claude:search" content="Arbitrage calculator for matching Yes/No markets on Kalshi and Polymarket. Enter both prices, the number of shares and the market type to see the profit after trading fees and interest, and the price gap needed to break even. Pale blue page with a dark result panel, a profit grid, a break-even chart and a fee table by market type. Also: prediction market arb tool, event contract spread calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--alt:light-dark(#fff,#0a2d3b);--panel:light-dark(#06222e,#0f3d50);--mute:light-dark(#456069,#a0bcc8);--line:light-dark(#a6c8d4,#2b5363);--field:light-dark(#fff,#0a2d3b);--blue:light-dark(#0b6fa8,#3a9bd6);--pink:#ff2e7e;--win:11 111 168}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(30px,4.4vw,46px);max-width:18ch}h2{font-size:clamp(25px,3vw,34px)}h3{font-size:16px;font-weight:600;margin:0 0 6px}
+p{margin:0;max-width:68ch}a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}.alt{background:var(--alt)}
+.head{display:flex;flex-wrap:wrap;gap:12px 32px;justify-content:space-between;align-items:end;margin-bottom:clamp(20px,3vw,32px)}
+.head p,.note{color:var(--mute);font-size:15px}.head p{max-width:46ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(20px,3vw,44px);align-items:stretch}
+form{display:grid;gap:16px;align-content:space-between}
+label,.lab{display:block;font-size:14px;font-weight:500;margin-bottom:5px}
+input:not([type=radio],[type=checkbox]),select{width:100%;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:500 16px Inter,sans-serif;padding:0 10px;font-variant-numeric:tabular-nums}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{appearance:none}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.u{position:relative;display:block}.u input{padding-right:34px}.u i{position:absolute;right:11px;top:11px;font-style:normal;color:var(--mute);pointer-events:none}
+.u.pre input{padding:0 10px 0 24px}.u.pre i{right:auto;left:11px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.px{display:grid;grid-template-columns:92px repeat(2,minmax(0,1fr));gap:8px 10px;align-items:center}
+.px b{font-weight:600}.px span.lab{margin:0}.px .on input{border:2px solid var(--pink)}
+fieldset{border:0;margin:0;padding:0}legend{padding:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg label{margin:0;position:relative}.seg input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg span{display:grid;place-items:center;min-height:44px;padding:4px 8px;text-align:center;line-height:1.2}
+.seg input:checked+span{background:var(--ink);color:var(--bg)}.seg input:focus-visible+span{outline:3px solid var(--pink);outline-offset:-4px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;margin:0;font-size:15px}.chk input{width:22px;height:22px;flex:none;accent-color:var(--pink);margin:0}
+button{min-height:44px;border:1px solid currentColor;border-radius:6px;background:none;color:inherit;font:500 15px Inter,sans-serif;padding:0 16px;cursor:pointer}
+[hidden]{display:none!important}
+.panel{background:var(--panel);color:#fff;border-radius:10px;padding:clamp(20px,2.8vw,34px);display:flex;flex-direction:column;gap:20px;justify-content:space-between}
+.big{font-size:clamp(46px,7vw,82px);font-variant-numeric:tabular-nums;margin:4px 0 8px;overflow-wrap:anywhere}
+.panel p{color:#d3e6ee}.panel .say{font-size:18px;color:#fff;font-weight:500}
+.bars{display:grid;gap:12px}.bars h3{margin:0}
+.bar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:15px}.bar b{font-variant-numeric:tabular-nums}
+.bar div{grid-column:1/-1;height:12px;background:#ffffff1f;border-radius:0 4px 4px 0}.bar div i{display:block;height:100%;background:#8fc6e0;border-radius:0 4px 4px 0}.bar.me div i{background:var(--pink)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid #ffffff33;padding-top:16px}
+.stats dt{font-size:13px;color:#b9d5e0;line-height:1.3}.stats dd{margin:0 0 2px;font:500 clamp(19px,2.2vw,25px)/1.2 "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.stats>div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.warn{background:var(--pink);color:#1a0009;font-weight:500;border-radius:6px;padding:10px 14px;font-size:15px}.warn p{color:inherit}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(46%,240px),1fr));gap:18px 24px;margin-top:22px}.fields small{display:block;color:var(--mute);font-size:13px;line-height:1.4;margin-top:4px}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(28px,4vw,64px)}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}th{font-weight:600;text-align:start}td,th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+td.n,th.n{text-align:end;white-space:nowrap}th.n{white-space:normal}tr.sum td,tr.sum th{border-top:2px solid var(--ink);border-bottom:0;font-weight:600;font-size:18px}
+.scroll{overflow-x:auto;margin-top:20px}#grid td,#grid th{text-align:end;white-space:nowrap}#grid .name{text-align:start;border:2px solid var(--alt)}#grid td{border:2px solid var(--alt)}#grid tr.me .name{box-shadow:inset 4px 0 var(--pink);padding-left:12px}#grid .loss{color:var(--mute)}
+.way{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 14px}.way b{font-size:20px}.way small{color:var(--mute);font-size:14px;grid-column:1/-1}
+svg{display:block;width:100%;height:340px;overflow:visible;touch-action:pan-y}svg text{font:13px Inter,sans-serif;fill:var(--ink);stroke:var(--bg);stroke-width:5px;paint-order:stroke}
+.pay{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:24px 0 32px}.pay .big{font-size:clamp(36px,4.6vw,56px)}
+.pay p{font-size:15px}
+.risks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 44px;margin-top:22px}
+#types button{min-height:36px;padding:0 12px}#types tr.me th{box-shadow:inset 4px 0 var(--pink);padding-left:12px}
+details{margin-top:16px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+ul{padding-left:18px;margin:12px 0 0}li{margin:5px 0;font-size:15px}
+@media(max-width:860px){.split,.risks{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.top,.pay{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.scroll .name{position:sticky;inset-inline-start:0;background:var(--alt)}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--line)}.stack td,.stack th{border:0;padding:3px 0}.stack td{display:flow-root;padding-inline-start:9.5em;text-align:start!important;white-space:normal!important}.stack td::before{content:attr(data-l);float:inline-start;width:9em;margin-inline-start:-9.5em;color:var(--mute)}.stack tr.me th{padding-left:12px}}
+</style></head><body>
+<section class="band"><div class="head"><h1>Kalshi–Polymarket arbitrage calculator</h1><p>Buy Yes on one site and No on the other. One side always pays $1, so you profit when both together cost less than $1 after fees.</p></div>
+<div class="top"><form id="f">
+<fieldset><legend class="lab">Where do you trade from?</legend><div class="seg"><label><input type="radio" name="region" id="regIntl" checked><span>Outside the US</span></label><label><input type="radio" name="region" id="regUS"><span>In the US</span></label></div></fieldset>
+<div><label for="type">Market type</label><select id="type"></select></div>
+<div class="px"><span class="lab">Price to buy</span><span class="lab">Yes</span><span class="lab">No</span>
+<b>Kalshi</b><span class="u" id="wkY"><input id="kY" type="number" inputmode="decimal" step="any" value="42" aria-label="Kalshi Yes price in cents"><i>¢</i></span><span class="u" id="wkN"><input id="kN" type="number" inputmode="decimal" step="any" value="59" aria-label="Kalshi No price in cents"><i>¢</i></span>
+<b>Polymarket</b><span class="u" id="wpY"><input id="pY" type="number" inputmode="decimal" step="any" value="47" aria-label="Polymarket Yes price in cents"><i>¢</i></span><span class="u" id="wpN"><input id="pN" type="number" inputmode="decimal" step="any" value="54" aria-label="Polymarket No price in cents"><i>¢</i></span></div>
+<div class="two"><div><label for="kOrd">Kalshi order</label><select id="kOrd"><option value="take">Fills now</option><option value="rest">Rests, no fee</option><option value="restfee">Rests, maker fee</option></select></div>
+<div><label for="pOrd">Polymarket order</label><select id="pOrd"><option value="take">Fills now</option><option value="rest">Rests, no fee</option></select></div></div>
+<div id="tierBox" hidden><label for="tier">Your Polymarket US fee tier</label><select id="tier"><option value="0.11">App, under $10,000 traded in 30 days</option><option value="0.10">App, $10,000 to $50,000</option><option value="0.09">App, $50,000 to $250,000</option><option value="0.0695">App $250,000+, API, or first 7 days</option></select></div>
+<div class="two"><fieldset><legend class="lab">Size by</legend><div class="seg"><label><input type="radio" name="size" id="byQty" checked><span>Shares</span></label><label><input type="radio" name="size" id="byCash"><span>Budget</span></label></div></fieldset>
+<div id="qBox"><label for="qty">Shares on each side</label><input id="qty" type="number" inputmode="decimal" step="any" value="1000"></div>
+<div id="cBox" hidden><label for="cash">Total to spend</label><span class="u pre"><input id="cash" type="number" inputmode="decimal" step="any" value="1000"><i>$</i></span></div></div>
+<div class="two"><div><label for="days">Days to payout</label><input id="days" type="number" inputmode="numeric" step="any" value="30"></div><label class="chk" id="holdBox" style="align-self:end"><input type="checkbox" id="hold" checked>Polymarket pays holding rewards here</label></div>
+</form>
+<div class="panel"><div aria-live="polite"><p class="say" id="say"></p><div class="big" id="net"></div><p id="do"></p></div>
+<div class="warn" id="warn" hidden></div>
+<div class="bars"><h3>Price gap you need, per share</h3><div id="bars" class="bars"></div><p id="cap" style="font-size:15px"></p></div>
+<dl class="stats" id="stats" style="margin:0"></dl>
+<div class="acts"><button type="button" id="copy">Copy result</button><button type="button" id="reset">Reset to example</button></div></div></div>
+</section>
+
+<section class="band alt"><h2>Costs and interest you can change</h2><div class="fields" id="fields"></div></section>
+
+<section class="band"><div class="split"><div><h2>Where the money goes</h2><table id="led" style="margin-top:18px"></table></div>
+<div><h2>Both ways round</h2><p class="note" style="margin-top:12px">The calculator uses whichever pair leaves you more.</p><div id="ways"></div></div></div></section>
+
+<section class="band alt"><h2>Profit by price gap and size</h2><p class="note" style="margin-top:12px" id="gridNote"></p><div class="scroll"><table id="grid"></table></div></section>
+
+<section class="band"><h2>Mid-priced markets need the widest gap</h2><p class="note" style="margin:12px 0 18px">Break-even gap at each Kalshi price, with your size, days and costs. Fees peak at 50¢ and shrink towards 1¢ and 99¢.</p><svg id="ch" role="img" aria-label="Line chart of the break-even price gap at each Kalshi price"></svg><p class="note" id="tip" style="min-height:3em;margin-top:8px"></p><details><summary>Show the chart as a table</summary><table id="chT"></table></details></section>
+
+<section class="band alt"><h2>Interest and fees by market type</h2>
+<div class="pay"><div><div class="big">3.65%</div><h3>Kalshi</h3><p>APY on cash and on the market value of open positions, in every market type. Paid monthly. Only for users in the US.</p></div>
+<div><div class="big">3.25%</div><h3>Polymarket, outside the US</h3><p>A year on the value of your shares, but only in markets flagged for holding rewards. Paid daily. Idle cash earns nothing.</p></div>
+<div><div class="big">3.5%</div><h3>Polymarket US</h3><p>A year on what you paid for open positions, in every market type, on days you hold $25,000 or more. Paid monthly.</p></div></div>
+<table class="stack" id="types"></table>
+<p class="note" style="margin-top:14px">Gap covers trading fees only, at 50¢, with both orders filling right away. Holding-reward counts come from 2,080 active markets on Polymarket’s public API, and maker-fee counts from 18,523 series on Kalshi’s. Both were read on 30 December 2026.</p></section>
+
+<section class="band"><h2>What can still lose money</h2><div class="risks">
+<div><h3>The two markets settle differently</h3><p id="rMis"></p></div>
+<div><h3>Only one order fills</h3><p id="rLeg"></p></div>
+<div><h3>There aren’t enough shares at that price</h3><p>The price on screen covers only the shares offered there. For a bigger order, enter your average fill price or add slippage above.</p></div>
+<div><h3>The payout is late</h3><p>An undisputed Polymarket result takes about 2 hours after it is proposed. A disputed one takes 4 to 6 days. Your yearly return falls with each day you wait.</p></div>
+<div><h3>A cancelled event</h3><p>Some rules pay the last fair price, or 50¢, instead of $1 or nothing. If only one site does that, your two sides stop cancelling out.</p></div>
+<div><h3>Tax and access</h3><p>Tax isn’t included. Polymarket’s international site restricts US traders, and Polymarket US is a separate exchange with its own prices and fees.</p></div></div>
+<details><summary>Sources and formulas</summary><ul>
+<li>Kalshi fee: 0.07 × shares × price × (1 − price), rounded up to $0.0001 for accounts opened directly. Maker orders pay a quarter of that, and only in series that charge makers. <a href="https://docs.kalshi.com/getting_started/fee_rounding">Fee rounding</a>, <a href="https://docs.kalshi.com/changelog/index">API changelog</a>, <a href="https://kalshi.com/fee-schedule">fee schedule</a></li>
+<li>Polymarket fee: rate × shares × price × (1 − price), rounded to $0.00001. Makers pay nothing. <a href="https://docs.polymarket.com/trading/fees">Fees</a>, <a href="https://docs.polymarket.com/programs/taker-rebates">taker rebates</a></li>
+<li>Polymarket US fee: 0.0695 to 0.11 × shares × price × (1 − price), rounded to the cent. API traders also get 70% of taker fees back until 31 December 2026; enter that as a rebate. <a href="https://docs.polymarket.us/fees">Fee schedule</a></li>
+<li>Interest: <a href="https://help.kalshi.com/en/articles/13823847-apy-on-kalshi">Kalshi</a>, <a href="https://help.polymarket.com/en/articles/13364459-holding-rewards">Polymarket holding rewards</a>, <a href="https://docs.polymarket.us/learn/trading/interest-on-open-positions">Polymarket US</a>. Kalshi’s 7% offer is for perpetual futures, not these markets.</li>
+<li>Risks: <a href="https://docs.polymarket.com/concepts/resolution">Polymarket resolution</a>, <a href="https://docs.polymarket.com/api-reference/geoblock">restricted locations</a></li></ul></details>
+<p class="note" style="margin-top:18px">Rates were checked on 30 December 2026 and can change at any time. Confirm the fee on each order screen before you trade. This is a calculator, not financial advice.</p></section>
+<script>
+{
+/* ---- model (pure) ---- */
+const up=(x,d)=>Math.ceil(x*10**d-1e-7)/10**d;
+const bank=x=>{const c=x*100,f=Math.floor(c),r=c-f;return(Math.abs(r-.5)<1e-9?(f%2?f+1:f):Math.round(c))/100};
+const kFee=(s,n,p)=>{const r=s.kOrd==='take'?.07:s.kOrd==='restfee'?.0175:0;return up(r*s.kMult*n*p*(1-p),4)};
+const pFee=(s,n,p)=>{if(s.pOrd!=='take')return 0;const f=(s.us?s.tier:s.rate)*n*p*(1-p);return(s.us?bank(f):Math.round(f*1e5)/1e5)*(1-s.rebate/100)};
+/* k,p = quoted prices in dollars */
+function calc(s,n,k,p){
+ const kp=Math.min(k+s.kSlip/100,.9999),pp=Math.min(p+s.pSlip/100,.9999),y=s.days/365;
+ const kc=n*kp,pc=n*pp,kf=kFee(s,n,kp),pf=pFee(s,n,pp);
+ const kd=(kc+kf)*(s.kDep/(100-s.kDep)),pd=(pc+pf)*(s.pDep/(100-s.pDep));
+ const cap=kc+pc+kf+pf+kd+pd+s.fixed;
+ const ki=kc*((1+s.kApy/100)**y-1);
+ const pays=s.us?pc+s.other>=25000:s.hold,pi=pays?pc*s.pApy/100*y:0;
+ const mis=n*s.risk/100,net=n-cap+ki+pi-mis;
+ return{n,kp,pp,kc,pc,kf,pf,dep:kd+pd+s.fixed,cap,ki,pi,pays,mis,net,idle:cap*((1+s.idle/100)**y-1),want:cap*s.target/100*y,roi:net/cap}}
+const goals={even:r=>r.net,idle:r=>r.net-r.idle,want:r=>r.net-r.want};
+/* dearest price on the free leg that still meets the goal */
+function solve(s,n,fixed,goal,leg='p'){
+ const g=x=>goals[goal](leg==='p'?calc(s,n,fixed,x):calc(s,n,x,fixed));
+ let hi=null;for(let i=999;i>0;i--)if(g(i/1000)>=0){hi=i/1000;break}
+ if(hi===null)return null;let a=hi,b=hi+.001;for(let i=0;i<22;i++){const m=(a+b)/2;g(m)>=0?a=m:b=m}return a}
+function afford(s,cash,k,p){let a=0,b=Math.ceil(cash/(k+p))+1;while(b-a>1){const m=(a+b)>>1;calc(s,m,k,p).cap<=cash?a=m:b=m}return a}
+
+/* ---- data ---- */
+// name, Polymarket rate, holding rewards default, flagged, sampled, Kalshi maker-fee note
+const TYPES=[
+['Elections',.05,1,53,84,'None'],
+['Politics, other',.01,0,6,219,'None'],
+['Geopolitics',0,0,6,199,'None'],
+['Sports',.05,0,0,440,'107 of 4,498 series, mostly major leagues'],
+['Crypto',.01,0,38,205,'2 of 356 series'],
+['Bitcoin 5 and 15 minute',.05,0,0,2,'None'],
+['Economics',.01,0,4,94,'10 of 1,101 series, such as CPI and the Fed'],
+['Finance',.05,0,13,72,'13 of 1,651 series'],
+['Tech',.05,0,0,100,'21 of 425 series'],
+['Fee-free specials, such as GPU rental prices',0,1,71,88,'Check the series'],
+['Culture',.01,0,0,129,'7 of 2,696 series'],
+['Weather',.01,0,0,439,'None'],
+['Mentions',.01,0,0,5,'None'],
+['Other',.05,0,0,4,'Check the series']];
+// id, label, unit, default, hint
+const F=[
+['kApy','Kalshi interest','%',0,'3.65% APY for users in the US, none elsewhere'],
+['pApy','Polymarket interest','%',3.25,'Used only when the position qualifies'],
+['other','Other open Polymarket US positions','$',0,'Counts towards the $25,000 interest minimum'],
+['idle','What idle cash earns you','%',3.65,'For the comparison with doing nothing'],
+['target','Yearly return you want','%',10,'Sets the third gap target'],
+['kSlip','Kalshi slippage','¢',0,'Extra paid per share above the quoted price'],
+['pSlip','Polymarket slippage','¢',0,'Extra paid per share above the quoted price'],
+['kMult','Kalshi fee multiplier','×',1,'1 for nearly every series, 0 for 14 of them'],
+['rebate','Polymarket taker rebate','%',0,'10% to 60% once you pass $200,000 in weighted volume'],
+['kDep','Kalshi deposit fee','%',0,'Up to 2% by debit card, free by bank or crypto'],
+['pDep','Polymarket deposit fee','%',0,'Polymarket US charges 2% by card or PayPal after your first deposit'],
+['fixed','Other fixed costs','$',0,'Network, bridge or currency costs'],
+['risk','Chance both sides lose','%',0,'If the two markets settle differently']];
+
+/* ---- page ---- */
+const $=i=>document.getElementById(i),E={};
+$('type').innerHTML=TYPES.map((t,i)=>`<option value="${i}">${t[0]}</option>`).join('');
+$('fields').innerHTML=F.map(([i,l,u,v,h])=>`<div id="b_${i}"><label for="${i}">${l}</label><span class="u${u==='$'?' pre':''}"><input id="${i}" type="number" inputmode="decimal" step="any" value="${v}"><i>${u}</i></span><small>${h}</small></div>`).join('');
+const IDS=['regIntl','regUS','type','kY','kN','pY','pN','kOrd','pOrd','tier','byQty','byCash','qty','cash','days','hold',...F.map(f=>f[0])];
+const isC=e=>/checkbox|radio/.test(e.type),val=e=>isC(e)?e.checked:e.value,put=(e,v)=>{isC(e)?e.checked=v:e.value=v};
+const DEF=Object.fromEntries(IDS.map(i=>[i,val($(i))])),KEY='kp-arb-1';
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const i of IDS)if(i in o)put($(i),o[i])}catch{}
+const num=i=>{const v=parseFloat($(i).value);return Number.isFinite(v)?v:0};
+const usd=(x,d=2)=>(x<-.004?'−':'')+'$'+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=x=>(x>.004?'+':'')+usd(x),c1=x=>{const v=Math.round(x*1000)/10;return(v<0?'−':'')+Math.abs(v).toFixed(1)+'¢'},pc=x=>(x<0?'−':'')+Math.abs(x*100).toFixed(Math.abs(x)<1?2:0)+'%',int=n=>n.toLocaleString('en-US');
+const floor1=x=>(Math.floor(x*1000+1e-6)/10).toFixed(1)+'¢';
+function read(){const t=TYPES[+$('type').value]||TYPES[0],s={us:$('regUS').checked,rate:t[1],kOrd:$('kOrd').value,pOrd:$('pOrd').value,tier:+$('tier').value,hold:$('hold').checked,days:Math.max(0,num('days'))};
+ for(const f of F)s[f[0]]=Math.max(0,num(f[0]));s.kDep=Math.min(s.kDep,50);s.pDep=Math.min(s.pDep,50);s.rebate=Math.min(s.rebate,100);if(!s.us)s.other=0;return s}
+let cur=null;
+function run(){
+ const s=read(),us=s.us;$('tierBox').hidden=!us;$('holdBox').hidden=us;$('b_other').hidden=!us;$('qBox').hidden=!$('byQty').checked;$('cBox').hidden=$('byQty').checked;
+ try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(IDS.map(i=>[i,val($(i))]))))}catch{}
+ const ways=[['Yes','No','kY','pN'],['No','Yes','kN','pY']].map(([a,b,x,y])=>{const k=num(x)/100,p=num(y)/100;if(!(k>0&&k<1&&p>0&&p<1))return null;
+  const n=$('byQty').checked?Math.max(0,num('qty')):afford(s,Math.max(0,num('cash')),k,p);return n>0?{a,b,x,y,k,p,n,r:calc(s,n,k,p)}:null}).filter(Boolean);
+ for(const i of['kY','kN','pY','pN'])$('w'+i).className='u';
+ types(s);
+ if(!ways.length){cur=null;$('say').textContent='Waiting for prices';$('net').textContent='–';$('do').textContent='Enter prices between 0 and 100¢ for a Yes on one site and a No on the other, and a size above zero.';for(const i of['bars','stats','led','ways','grid','ch','chT'])$(i).innerHTML='';for(const i of['cap','tip','gridNote'])$(i).textContent='';$('warn').hidden=true;$('rMis').textContent='If both sides lose, you lose everything you paid. Read both rulebooks before you trade.';$('rLeg').textContent='Until the second order fills, you hold an ordinary one-sided bet.';return}
+ const w=ways.reduce((m,x)=>x.r.roi>m.r.roi?x:m),r=w.r,gap=1-w.k-w.p;cur={s,w};
+ $('w'+w.x).className=$('w'+w.y).className='u on';
+ const good=r.net>.004;$('say').textContent=(good?'Profit':r.net<-.004?'Loss':'Break even')+(s.risk?' on average, after your settlement risk':good?' if both sites settle the same way':' at these prices');
+ $('net').textContent=usd(r.net);
+ $('do').textContent=`${good?'Buy':'Buying'} ${int(w.n)} ${w.a} on Kalshi at ${c1(w.k)} and ${int(w.n)} ${w.b} on Polymarket${us?' US':''} at ${c1(w.p)}${good?'.':' costs more than it pays back.'}`;
+ const T=[['Break even','even'],['Beat idle cash at '+s.idle+'%','idle'],['Earn '+s.target+'% a year','want']].map(([l,g])=>{const p=solve(s,w.n,w.k,g);return[l,p===null?null:1-w.k-p,p]});
+ const mx=Math.max(gap,.01,...T.map(t=>t[1]||0));
+ $('bars').innerHTML=[['Your gap now',gap,0,1],...T].map(([l,g,,me])=>`<div class="bar${me===1?' me':''}"><span>${l}</span><b>${g===null?'Not reachable':c1(g)}</b><div><i style="width:${g===null?0:Math.max(0,g/mx*100).toFixed(1)}%"></i></div></div>`).join('');
+ const kMax=solve(s,w.n,w.p,'even','k');
+ $('cap').textContent=(T[0][2]===null?'No Polymarket price breaks even against this Kalshi price.':`To break even, pay at most ${floor1(T[0][2])} for ${w.b} on Polymarket while Kalshi stays at ${c1(w.k)}`)+(T[0][2]!==null&&kMax!==null?`, or at most ${floor1(kMax)} for ${w.a} on Kalshi while Polymarket stays at ${c1(w.p)}.`:T[0][2]===null?'':'.');
+ const yr=s.days>0?r.roi*365/s.days:null;
+ $('stats').innerHTML=[[pc(r.roi),`Return on ${usd(r.cap)} paid in`],[yr===null?'–':pc(yr),'Yearly rate, if you could repeat it'],[sgn(r.net-r.idle),'Compared with idle cash']].map(([a,b])=>`<div><dt>${b}</dt><dd>${a}</dd></div>`).join('');
+ const W=[];if(gap>.1)W.push('A gap above 10¢ usually means the two markets ask different questions. Compare the rules first.');if(w.n<5&&!us)W.push('Polymarket orders usually start at 5 shares.');if(num(w.x==='kY'?'kN':'kY')&&num('kY')+num('kN')<100||num('pY')&&num('pN')&&num('pY')+num('pN')<100)W.push('Yes and No on the same site add up to less than 100¢. Check that you entered buying prices.');
+ $('warn').hidden=!W.length;$('warn').innerHTML=W.map(x=>`<p>${x}</p>`).join('');
+ const L=[['Payout from the winning side',w.n],[`${int(w.n)} ${w.a} on Kalshi at ${c1(r.kp)}`,-r.kc],[`${int(w.n)} ${w.b} on Polymarket at ${c1(r.pp)}`,-r.pc],['Kalshi fee',-r.kf],['Polymarket fee'+(s.rebate?', after rebate':''),-r.pf],['Kalshi interest',r.ki],['Polymarket '+(us?'interest':'holding rewards')+(us&&!r.pays?', needs $25,000 open':''),r.pi]];
+ if(r.dep)L.push(['Deposit and fixed costs',-r.dep]);if(r.mis)L.push(['Allowance for mismatched settlement',-r.mis]);
+ $('led').innerHTML='<tbody>'+L.map(([a,b])=>`<tr><td>${a}</td><td class="n">${Math.abs(b)<.005?'$0.00':sgn(b)}</td></tr>`).join('')+`<tr class="sum"><th scope="row">${r.net<0?'Loss':'Profit'}</th><td class="n">${usd(r.net)}</td></tr></tbody>`;
+ $('ways').innerHTML=ways.map(x=>`<div class="way"><span>${x.a} on Kalshi, ${x.b} on Polymarket</span><b>${sgn(x.r.net)}</b><small>${c1(x.k)} + ${c1(x.p)} = ${c1(x.k+x.p)} before fees, ${c1(x.r.cap/x.n)} after</small></div>`).join('');
+ const G=[1,2,3,4,5,6,8,10],N=[...new Set([.1,.5,1,2,5,10].map(m=>m===1?w.n:Math.max(1,Math.round(w.n*m))))].sort((a,b)=>a-b),ok=g=>1-w.k-g/100>0;
+ $('gridNote').textContent=`Kalshi ${w.a} stays at ${c1(w.k)} and the Polymarket price moves. Shaded cells make money. Prices are assumed to hold at every size.`;
+ $('grid').innerHTML=`<thead><tr><th class="name">Shares</th>${G.map(g=>`<th>${g}¢ gap</th>`).join('')}</tr></thead><tbody>`+N.map(n=>`<tr${n===w.n?' class="me"':''}><th class="name" scope="row">${int(n)}</th>${G.map(g=>{if(!ok(g))return'<td>–</td>';const q=calc(s,n,w.k,1-w.k-g/100),a=q.net>.004?Math.min(.5,.12+q.roi*4):0;return`<td class="${a?'':'loss'}" title="${pc(q.roi)} on ${usd(q.cap)}" ${a?`style="background:rgb(var(--win)/${a.toFixed(2)})"`:''}>${usd(q.net,Math.abs(q.net)>=1000?0:2)}</td>`}).join('')}</tr>`).join('')+`<tr><th class="name" scope="row">Return at ${int(w.n)}</th>${G.map(g=>ok(g)?`<td>${pc(calc(s,w.n,w.k,1-w.k-g/100).roi)}</td>`:'<td>–</td>').join('')}</tr></tbody>`;
+ const q=r.net/w.n+s.risk/100;
+ $('rMis').textContent=`This is the main danger. If both sides lose, you lose the full ${usd(r.cap)}. `+(q>0?`At this profit, a ${pc(q)} chance of that wipes out the gain on average. `:'')+'Compare the source, deadline and edge cases in both rulebooks.';
+ $('rLeg').textContent=`Until the second order fills, you hold a one-sided bet of ${usd(r.kc+r.kf)} on Kalshi or ${usd(r.pc+r.pf)} on Polymarket. Start with the order that is harder to fill.`;
+ draw()}
+function types(s){const m=+$('type').value;
+ $('types').innerHTML=`<thead><tr><th>Market type</th><th class="n">Gap to cover fees</th><th class="n">Polymarket fee rate</th><th>Interest while you hold</th><th>Kalshi maker fees</th><th></th></tr></thead><tbody>`+TYPES.map((t,i)=>{const rt=s.us?s.tier:t[1];return`<tr${i===m?' class="me"':''}><th scope="row">${t[0]}</th><td class="n">${((.0175*s.kMult+rt/4)*100).toFixed(2)}¢</td><td class="n">${rt||'Free'}</td><td>${s.us?'Same in every type':t[3]?`${t[3]} of ${t[4]} markets pay 3.25%`:`None of ${t[4]} markets pay it`}</td><td>${t[5]}</td><td class="n"><button type="button" data-t="${i}" aria-label="Use ${t[0]}">Use</button></td></tr>`}).join('')+'</tbody>';
+ const h=[...$('types').rows[0].cells].map(c=>c.textContent);for(const row of [...$('types').rows].slice(1))[...row.cells].forEach((c,i)=>c.dataset.l=h[i])}
+let P=[];
+function draw(){if(!cur)return;const{s,w}=cur,sv=$('ch'),Wd=sv.clientWidth||600,H=340,l=44,rr=14,t=26,b=44;
+ P=[];for(let i=1;i<100;i++){const f=o=>{const p=solve({...s,...o},w.n,i/100,'even');return p===null?null:1-i/100-p};P.push([i,f({kOrd:'take',pOrd:'take'}),f({kOrd:'rest',pOrd:'take'})])}
+ const gap=1-w.k-w.p,all=P.flatMap(p=>[p[1],p[2]]).filter(v=>v!==null),hi=Math.max(.02,gap,...all)*1.12,lo=Math.min(0,gap,...all),st=hi-lo>.12?.05:hi-lo>.06?.02:.01;
+ const X=v=>l+(v-1)/98*(Wd-l-rr),Y=v=>t+(hi-v)/(hi-lo)*(H-t-b);let o='';
+ for(let v=Math.ceil(lo/st-1e-9)*st;v<=hi+1e-9;v+=st)o+=`<line x1="${l}" x2="${Wd-rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${(v*100).toFixed(0).replace('-','−')}¢</text>`;
+ for(const v of[1,25,50,75,99])o+=`<text x="${X(v)}" y="${H-b+22}" text-anchor="${v===99?'end':'middle'}">${v}¢</text>`;
+ o+=`<text x="${(l+Wd-rr)/2}" y="${H-3}" text-anchor="middle">Kalshi price</text>`;
+ const path=j=>P.filter(p=>p[j]!==null).map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[j]).toFixed(1)).join('');
+ o+=`<path d="${path(1)}" fill="none" stroke="var(--blue)" stroke-width="2.5"/><path d="${path(2)}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-dasharray="7 5"/>`;
+ const kx=w.k*100,meL=kx<50,lx=meL?74:26,pt=j=>P[lx-1][j];
+ if(pt(1)!==null)o+=`<text x="${X(50)}" y="${Y(P[49][1]??pt(1))-9}" text-anchor="middle" font-weight="600">Both orders fill right away</text>`;
+ if(P[49][2]!==null)o+=`<text x="${X(50)}" y="${Y(P[49][2])-9}" text-anchor="middle" font-weight="600">Kalshi order rests for free</text>`;
+ const mx=X(Math.min(99,Math.max(1,kx))),my=Y(gap),right=mx<Wd/2,need=P[Math.min(98,Math.max(0,Math.round(kx)-1))][1],under=need!==null&&gap<need;
+ o+=`<line id="cx" y1="${t}" y2="${H-b}" stroke="var(--ink)" stroke-dasharray="2 3" visibility="hidden"/><circle cx="${mx}" cy="${my}" r="7" fill="var(--pink)" stroke="var(--bg)" stroke-width="2"/><text x="${under?Math.min(Wd-70,Math.max(l+60,mx)):mx+(right&&mx>150?-12:12)}" y="${under?my+24:my-10}" text-anchor="${under?'middle':right&&mx>150?'end':mx>Wd-130?'end':'start'}" font-weight="600">Your trade, ${c1(gap)}</text>`;
+ sv.innerHTML=o;sv._X=X;sv._w=[l,Wd-rr];rest();
+ $('chT').innerHTML='<thead><tr><th>Kalshi price</th><th class="n">Both fill right away</th><th class="n">Kalshi rests for free</th></tr></thead><tbody>'+[5,10,20,30,40,50,60,70,80,90,95].map(i=>`<tr><th scope="row">${i}¢</th>${[1,2].map(j=>`<td class="n">${P[i-1][j]===null?'–':c1(P[i-1][j])}</td>`).join('')}</tr>`).join('')+'</tbody>'}
+const rest=()=>{$('tip').textContent='Point at the chart to read any price.';const c=$('cx');c&&c.setAttribute('visibility','hidden')};
+$('ch').addEventListener('pointermove',e=>{const sv=$('ch');if(!P.length||!sv._w)return;const x=e.clientX-sv.getBoundingClientRect().left,[a,b]=sv._w,i=Math.min(99,Math.max(1,Math.round(1+(x-a)/(b-a)*98))),p=P[i-1],c=$('cx');if(!c)return;c.setAttribute('x1',sv._X(i));c.setAttribute('x2',sv._X(i));c.setAttribute('visibility','visible');const z=v=>v===null?'not reachable':c1(v);$('tip').textContent=`Kalshi at ${i}¢: you need ${z(p[1])} if both orders fill right away, or ${z(p[2])} if the Kalshi order rests for free.`});
+$('ch').addEventListener('pointerleave',rest);
+const setType=()=>{$('hold').checked=!!(TYPES[+$('type').value]||TYPES[0])[2]};
+$('type').addEventListener('change',()=>{setType();run()});
+for(const i of['regIntl','regUS'])$(i).addEventListener('change',()=>{const u=$('regUS').checked;$('kApy').value=u?3.65:0;$('pApy').value=u?3.5:3.25;run()});
+document.addEventListener('input',run);document.addEventListener('change',run);
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('types').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;$('type').value=t.dataset.t;setType();run();$('types').querySelector(`[data-t="${t.dataset.t}"]`).focus()});
+$('reset').addEventListener('click',()=>{for(const i of IDS)put($(i),DEF[i]);run()});
+$('copy').addEventListener('click',async()=>{if(!cur)return;const{w}=cur,x=[$('say').textContent+': '+$('net').textContent,$('do').textContent,`Fees ${usd(w.r.kf+w.r.pf)}, interest ${usd(w.r.ki+w.r.pi)}, paid in ${usd(w.r.cap)}, return ${pc(w.r.roi)}`,$('cap').textContent].join('\n');
+ try{await navigator.clipboard.writeText(x);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}setTimeout(()=>$('copy').textContent='Copy result',1800)});
+run();const ro=new ResizeObserver(()=>draw());ro.observe($('ch'));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
